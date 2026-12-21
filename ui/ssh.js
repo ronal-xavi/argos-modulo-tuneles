@@ -1,0 +1,31 @@
+const equipo = /^[a-zA-Z0-9][a-zA-Z0-9.-]*$/;
+const usuario = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/;
+
+function puerto(valor) {
+  const numero = Number(valor);
+  if (!Number.isInteger(numero) || numero < 1 || numero > 65535) {
+    throw new Error('Los puertos deben estar entre 1 y 65535.');
+  }
+  return String(numero);
+}
+
+function citar(texto) {
+  return "'" + texto.replaceAll("'", "'\\''") + "'";
+}
+
+export function comandoSsh(perfil) {
+  if (!usuario.test(perfil.usuario) || !equipo.test(perfil.bastion) || !equipo.test(perfil.destino)) {
+    throw new Error('Revisa el usuario y los nombres de los servidores. Usa DNS o IPv4.');
+  }
+  if (perfil.llave && !perfil.llave.startsWith('/') && !perfil.llave.startsWith('~/')) {
+    throw new Error('Usa una ruta absoluta o una ruta que empiece por ~/ para la llave.');
+  }
+  const args = ['-NT', '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=30'];
+  if (perfil.llave) args.push('-i', perfil.llave);
+  args.push(
+    '-p', puerto(perfil.puertoSsh),
+    '-L', `127.0.0.1:${puerto(perfil.local)}:${perfil.destino}:${puerto(perfil.remoto)}`,
+    `${perfil.usuario}@${perfil.bastion}`,
+  );
+  return 'exec /usr/bin/ssh ' + args.map(citar).join(' ');
+}
