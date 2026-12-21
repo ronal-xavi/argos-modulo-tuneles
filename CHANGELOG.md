@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.0.2
+
+- Al conectar, la terminal muestra «Conectando a usuario@bastión…» con la ruta del túnel, en lugar de quedar en blanco mientras `ssh` intenta conectar.
+- `ConnectTimeout=15`: si el bastión no responde (por ejemplo, una red que bloquea el puerto 22), el error aparece a los 15 segundos y no a los 75.
+
 ## 1.0.1
 
 - Nuevo diseño con la identidad de Argos (tokens de color, tipografía y controles): cabecera con recuento, tarjetas por túnel con ruta y bastión, y estado vacío con acceso directo.
