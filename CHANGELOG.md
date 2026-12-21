@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.0.4
+
+- La conexión abre una sesión interactiva en el bastión con el reenvío de puerto activo.
+- Los túneles se agrupan en secciones que puedes elegir o crear en el editor.
+- El selector de sección es un desplegable con el diseño de Argos (no la lista del sistema) y se maneja con el teclado: ↑↓, Inicio, Fin, Enter y Esc.
+
 ## 1.0.3
 
 - Los perfiles se guardan en la carpeta de datos del módulo y se importan una sola vez desde el almacenamiento del WebView.

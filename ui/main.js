@@ -1,3 +1,4 @@
+import { crearSelector } from './selector.js';
 import { comandoSsh } from './ssh.js';
 
 const icono = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19v-7a8 8 0 0 1 16 0v7M2 19h20M8 19v-7a4 4 0 0 1 8 0v7M10 14h4m-2-2 2 2-2 2"/></svg>';
@@ -31,7 +32,7 @@ class ArgosTuneles extends HTMLElement {
             <p>Agrega un bastión y un destino para abrir tu primer túnel SSH.</p>
             <button class="primario nuevo" type="button">Agregar túnel</button>
           </div>
-          <ul aria-label="Túneles guardados"></ul>
+          <div class="grupos" aria-label="Túneles guardados"></div>
           <p class="estado" role="status"></p>
         </div>
         <dialog aria-labelledby="titulo-editor">
@@ -41,6 +42,15 @@ class ArgosTuneles extends HTMLElement {
               <button class="cerrar" type="button" aria-label="Cerrar">×</button>
             </header>
             <div class="campos"></div>
+            <div class="clasificacion">
+              <div class="campo-selector">
+                <span id="etiqueta-seccion">Sección</span>
+                <div id="seccion"></div>
+              </div>
+              <label id="nombre-seccion" hidden>Nombre de la sección
+                <input id="seccion-nueva" maxlength="80">
+              </label>
+            </div>
             <p class="estado error" role="alert"></p>
             <footer class="acciones">
               <button class="cancelar" type="button">Cancelar</button>
@@ -54,7 +64,18 @@ class ArgosTuneles extends HTMLElement {
     const dialogo = vista.querySelector('dialog');
     const estado = vista.querySelector('[role=status]');
     const errorEditor = vista.querySelector('[role=alert]');
-    const lista = vista.querySelector('ul');
+    const gruposVista = vista.querySelector('.grupos');
+    const selectSeccion = crearSelector(vista.querySelector('#seccion'), {
+      etiquetadoPor: 'etiqueta-seccion',
+    });
+    const nuevaSeccion = vista.querySelector('#seccion-nueva');
+    const activarNueva = () => {
+      const nueva = selectSeccion.value === 'nueva';
+      nuevaSeccion.parentElement.hidden = !nueva;
+      nuevaSeccion.required = nueva;
+    };
+    selectSeccion.onchange = activarNueva;
+    dialogo.addEventListener('close', () => selectSeccion.cerrar());
     let editando = null;
     let perfiles = [];
     for (const [nombre, texto, tipo, inicial] of campos) {
@@ -73,10 +94,29 @@ class ArgosTuneles extends HTMLElement {
       vista.querySelector('.campos').append(etiqueta);
     }
 
+    const claveSeccion = (nombre) => (nombre ?? '').trim().toLocaleLowerCase('es');
+    const secciones = () => {
+      const nombres = new Map();
+      for (const perfil of perfiles) {
+        const clave = claveSeccion(perfil.seccion);
+        if (clave && !nombres.has(clave)) nombres.set(clave, perfil.seccion.trim());
+      }
+      return nombres;
+    };
+
     const abrirEditor = (perfil) => {
       form.reset();
       editando = perfil?.id ?? null;
       errorEditor.textContent = '';
+      const opciones = [...secciones()].sort(([, a], [, b]) => a.localeCompare(b, 'es'));
+      selectSeccion.opciones([
+        { valor: '', texto: 'Sin sección' },
+        ...opciones.map(([clave, nombre]) => ({ valor: `existente:${clave}`, texto: nombre })),
+        { valor: 'nueva', texto: 'Crear nueva sección…' },
+      ]);
+      const clave = claveSeccion(perfil?.seccion);
+      selectSeccion.value = clave ? `existente:${clave}` : '';
+      activarNueva();
       vista.querySelector('#titulo-editor').textContent = perfil ? 'Editar túnel' : 'Nuevo túnel';
       if (perfil) {
         for (const [campo] of campos) form.elements.namedItem(campo).value = perfil[campo] ?? '';
@@ -91,7 +131,7 @@ class ArgosTuneles extends HTMLElement {
 
     const conectar = async (perfil) => {
       await this.argos.terminal.abrir({ comando: comandoSsh(perfil) });
-      estado.textContent = 'Comprueba el resultado de la conexión en Terminal.';
+      estado.textContent = 'La sesión SSH se abrió en Terminal.';
     };
     const ejecutar = async (accion) => {
       errorEditor.textContent = '';
@@ -103,44 +143,63 @@ class ArgosTuneles extends HTMLElement {
       }
     };
     const mostrar = () => {
-      lista.replaceChildren();
+      gruposVista.replaceChildren();
       vista.querySelector('.vacio').hidden = perfiles.length > 0;
       vista.querySelector('.recuento').textContent = perfiles.length
         ? `${perfiles.length} ${perfiles.length === 1 ? 'túnel' : 'túneles'}`
         : '';
+      const grupos = new Map();
+      const nombres = secciones();
       for (const perfil of perfiles) {
-        const fila = document.createElement('li');
-        const nombrePerfil = document.createElement('strong');
-        nombrePerfil.textContent = perfil.nombre;
-        const ruta = document.createElement('p');
-        ruta.className = 'ruta';
-        ruta.textContent = `localhost:${perfil.local} → ${perfil.destino}:${perfil.remoto}`;
-        const bastion = document.createElement('p');
-        bastion.className = 'bastion';
-        bastion.textContent = `${perfil.usuario}@${perfil.bastion}:${perfil.puertoSsh}`;
-        const acciones = document.createElement('footer');
-        acciones.className = 'acciones';
-        fila.append(nombrePerfil, ruta, bastion, acciones);
-        for (const [nombre, accion] of [
-          ['Conectar', () => conectar(perfil)],
-          ['Editar', () => abrirEditor(perfil)],
-          ['Eliminar', async () => {
-            if (await this.argos.avisos.confirmar(`¿Eliminar el perfil «${perfil.nombre}»?`)) {
-              perfiles = await this.argos.invocar('perfiles_quitar', { id: perfil.id });
-              mostrar();
-              if (editando === perfil.id) form.reset();
-              estado.textContent = 'Perfil eliminado.';
-            }
-          }],
-        ]) {
-          const boton = document.createElement('button');
-          boton.type = 'button';
-          boton.textContent = nombre;
-          boton.onclick = () => void ejecutar(accion);
-          if (nombre === 'Conectar') boton.className = 'primario';
-          acciones.append(boton);
+        const clave = claveSeccion(perfil.seccion);
+        if (!grupos.has(clave)) grupos.set(clave, []);
+        grupos.get(clave).push(perfil);
+      }
+      const orden = [...grupos.keys()].sort((a, b) =>
+        a && b ? nombres.get(a).localeCompare(nombres.get(b), 'es') : Number(!a) - Number(!b),
+      );
+      for (const clave of orden) {
+        const bloque = document.createElement('section');
+        bloque.className = 'grupo';
+        const encabezado = document.createElement('h2');
+        encabezado.textContent = nombres.get(clave) ?? 'Sin sección';
+        const lista = document.createElement('ul');
+        bloque.append(encabezado, lista);
+        gruposVista.append(bloque);
+        for (const perfil of grupos.get(clave)) {
+          const fila = document.createElement('li');
+          const nombrePerfil = document.createElement('strong');
+          nombrePerfil.textContent = perfil.nombre;
+          const ruta = document.createElement('p');
+          ruta.className = 'ruta';
+          ruta.textContent = `localhost:${perfil.local} → ${perfil.destino}:${perfil.remoto}`;
+          const bastion = document.createElement('p');
+          bastion.className = 'bastion';
+          bastion.textContent = `${perfil.usuario}@${perfil.bastion}:${perfil.puertoSsh}`;
+          const acciones = document.createElement('footer');
+          acciones.className = 'acciones';
+          fila.append(nombrePerfil, ruta, bastion, acciones);
+          for (const [nombre, accion] of [
+            ['Conectar', () => conectar(perfil)],
+            ['Editar', () => abrirEditor(perfil)],
+            ['Eliminar', async () => {
+              if (await this.argos.avisos.confirmar(`¿Eliminar el perfil «${perfil.nombre}»?`)) {
+                perfiles = await this.argos.invocar('perfiles_quitar', { id: perfil.id });
+                mostrar();
+                if (editando === perfil.id) form.reset();
+                estado.textContent = 'Perfil eliminado.';
+              }
+            }],
+          ]) {
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.textContent = nombre;
+            boton.onclick = () => void ejecutar(accion);
+            if (nombre === 'Conectar') boton.className = 'primario';
+            acciones.append(boton);
+          }
+          lista.append(fila);
         }
-        lista.append(fila);
       }
     };
     form.onreset = () => { editando = null; };
@@ -157,6 +216,14 @@ class ArgosTuneles extends HTMLElement {
         comandoSsh(perfil);
         perfil.id = editando ?? crypto.randomUUID();
         await carga;
+        const seleccion = selectSeccion.value;
+        if (seleccion === 'nueva') {
+          const nombre = nuevaSeccion.value.trim();
+          if (!nombre) throw new Error('Escribe un nombre para la sección.');
+          perfil.seccion = secciones().get(claveSeccion(nombre)) ?? nombre;
+        } else {
+          perfil.seccion = secciones().get(seleccion.slice('existente:'.length)) ?? '';
+        }
         perfiles = await this.argos.invocar('perfiles_guardar', { perfil });
         mostrar();
         dialogo.close();

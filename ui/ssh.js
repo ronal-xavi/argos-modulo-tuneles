@@ -21,7 +21,7 @@ export function comandoSsh(perfil) {
     throw new Error('Usa una ruta absoluta o una ruta que empiece por ~/ para la llave.');
   }
   const args = [
-    '-NT', '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=30', '-o', 'ConnectTimeout=15',
+    '-tt', '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=30', '-o', 'ConnectTimeout=15',
   ];
   if (perfil.llave) args.push('-i', perfil.llave);
   args.push(
@@ -29,10 +29,9 @@ export function comandoSsh(perfil) {
     '-L', `127.0.0.1:${puerto(perfil.local)}:${perfil.destino}:${puerto(perfil.remoto)}`,
     `${perfil.usuario}@${perfil.bastion}`,
   );
-  // ssh -N no escribe nada mientras conecta: se avisa antes para que la terminal no quede en blanco.
   const aviso =
     `Conectando a ${perfil.usuario}@${perfil.bastion}:${puerto(perfil.puertoSsh)}… ` +
     `(localhost:${puerto(perfil.local)} → ${perfil.destino}:${puerto(perfil.remoto)}). ` +
-    'Si conecta, no se muestra nada más: cierra esta pestaña para desconectar.';
+    'Cierra la sesión SSH para desconectar el túnel.';
   return `printf '%s\\n' ${citar(aviso)}; exec /usr/bin/ssh ` + args.map(citar).join(' ');
 }

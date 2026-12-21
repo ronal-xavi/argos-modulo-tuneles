@@ -2,11 +2,13 @@
 
 Crea perfiles de reenvío SSH local mediante un bastión. El puerto escucha en
 `127.0.0.1`. La terminal muestra la confirmación de la huella del servidor,
-las solicitudes de SSH y los errores. Cierra la pestaña de terminal para
+las solicitudes de SSH y los errores. Al autenticarte se abre una shell en el bastión con el reenvío activo. Cierra la pestaña de terminal para
 desconectar. Puedes autenticarte con el agente SSH o indicar la ruta de una
 llave. Los perfiles guardan la ruta, sin copiar el archivo de la llave.
 
 Requiere Argos Core 0.3.1 o posterior (`argos.terminal.abrir` con comando). Los perfiles se guardan en `~/.argos-core/datos/argos.tuneles/perfiles.json`. Al abrir esta versión, Argos importa los perfiles del WebView y elimina la copia anterior después de confirmar la escritura.
+
+Puedes elegir una sección al crear o editar un túnel, o crearla en el mismo diálogo. La pantalla principal agrupa los perfiles por sección.
 
 ## Empaquetar
 

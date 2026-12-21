@@ -11,6 +11,7 @@ use std::path::Path;
 struct Perfil {
     id: String,
     nombre: String,
+    seccion: String,
     bastion: String,
     usuario: String,
     puerto_ssh: String,
