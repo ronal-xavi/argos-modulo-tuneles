@@ -1,5 +1,6 @@
 import { comandoSsh } from './ssh.js';
 
+const icono = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19v-7a8 8 0 0 1 16 0v7M2 19h20M8 19v-7a4 4 0 0 1 8 0v7M10 14h4m-2-2 2 2-2 2"/></svg>';
 const almacenamiento = 'argos.tuneles.perfiles.v1';
 const campos = [
   ['nombre', 'Nombre', 'text'],
@@ -16,38 +17,43 @@ class ArgosTuneles extends HTMLElement {
   connectedCallback() {
     const vista = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
     vista.innerHTML = `
-      <style>
-        :host { display:block; overflow:auto; height:100%; color:inherit; font:inherit }
-        section { max-width:56rem; margin:auto; padding:1.5rem; }
-        h2 { margin-top:0 }
-        form, ul { border:1px solid color-mix(in srgb,currentColor 20%,transparent); border-radius:.65rem; padding:1rem }
-        .campos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:1rem }
-        label { display:grid; gap:.35rem }
-        button, input { font:inherit; color:inherit; border:1px solid color-mix(in srgb,currentColor 30%,transparent);
-          background:transparent; border-radius:.35rem; padding:.5rem }
-        button { cursor:pointer }
-        button:hover, input:focus { background:color-mix(in srgb,currentColor 10%,transparent) }
-        .acciones { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1rem }
-        li { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; padding:.45rem 0 }
-        li span { flex:1 1 15rem; overflow-wrap:anywhere }
-        ul:empty { display:none }
-      </style>
-      <section>
-        <h2>Túneles</h2>
-        <p>Reenvía un puerto de este equipo mediante SSH. Para desconectar, cierra la pestaña del túnel en Terminal.</p>
-        <ul aria-label="Perfiles guardados"></ul>
-        <form>
-          <div class="campos"></div>
-          <div class="acciones">
-            <button type="submit" value="conectar">Conectar</button>
-            <button type="submit" value="guardar">Guardar perfil</button>
-            <button type="reset">Nuevo perfil</button>
+      <link rel="stylesheet" href="${new URL('./tuneles.css', import.meta.url)}">
+      <section class="tuneles" aria-label="Túneles">
+        <header class="cabecera">
+          <span class="marca">${icono} <strong>Túneles</strong></span>
+          <span class="recuento"></span>
+          <button class="primario nuevo" type="button">＋ Nuevo túnel</button>
+        </header>
+        <div class="cuerpo">
+          <div class="vacio">
+            ${icono}
+            <h2>Sin túneles</h2>
+            <p>Agrega un bastión y un destino para abrir tu primer túnel SSH.</p>
+            <button class="primario nuevo" type="button">Agregar túnel</button>
           </div>
-        </form>
-        <p role="status"></p>
+          <ul aria-label="Túneles guardados"></ul>
+          <p class="estado" role="status"></p>
+        </div>
+        <dialog aria-labelledby="titulo-editor">
+          <form>
+            <header class="editor-cabecera">
+              <h2 id="titulo-editor"></h2>
+              <button class="cerrar" type="button" aria-label="Cerrar">×</button>
+            </header>
+            <div class="campos"></div>
+            <p class="estado error" role="alert"></p>
+            <footer class="acciones">
+              <button class="cancelar" type="button">Cancelar</button>
+              <button type="submit" value="conectar">Probar en Terminal</button>
+              <button class="primario" type="submit" value="guardar">Guardar túnel</button>
+            </footer>
+          </form>
+        </dialog>
       </section>`;
     const form = vista.querySelector('form');
+    const dialogo = vista.querySelector('dialog');
     const estado = vista.querySelector('[role=status]');
+    const errorEditor = vista.querySelector('[role=alert]');
     const lista = vista.querySelector('ul');
     let editando = null;
     let perfiles = [];
@@ -74,6 +80,22 @@ class ArgosTuneles extends HTMLElement {
       vista.querySelector('.campos').append(etiqueta);
     }
 
+    const abrirEditor = (perfil) => {
+      form.reset();
+      editando = perfil?.id ?? null;
+      errorEditor.textContent = '';
+      vista.querySelector('#titulo-editor').textContent = perfil ? 'Editar túnel' : 'Nuevo túnel';
+      if (perfil) {
+        for (const [campo] of campos) form.elements.namedItem(campo).value = perfil[campo] ?? '';
+      }
+      dialogo.showModal();
+      form.elements.namedItem('nombre').focus();
+    };
+    for (const boton of vista.querySelectorAll('.nuevo')) boton.onclick = () => abrirEditor();
+    for (const boton of vista.querySelectorAll('.cancelar, .cerrar')) {
+      boton.onclick = () => dialogo.close();
+    }
+
     const guardar = (nuevos) => {
       localStorage.setItem(almacenamiento, JSON.stringify(nuevos));
       perfiles = nuevos;
@@ -84,26 +106,36 @@ class ArgosTuneles extends HTMLElement {
       estado.textContent = 'Comprueba el resultado de la conexión en Terminal.';
     };
     const ejecutar = async (accion) => {
+      errorEditor.textContent = '';
       try {
         await accion();
       } catch (error) {
-        estado.textContent = error?.mensaje ?? error?.message ?? String(error);
+        const salida = dialogo.open ? errorEditor : estado;
+        salida.textContent = error?.mensaje ?? error?.message ?? String(error);
       }
     };
     const mostrar = () => {
       lista.replaceChildren();
+      vista.querySelector('.vacio').hidden = perfiles.length > 0;
+      vista.querySelector('.recuento').textContent = perfiles.length
+        ? `${perfiles.length} ${perfiles.length === 1 ? 'túnel' : 'túneles'}`
+        : '';
       for (const perfil of perfiles) {
         const fila = document.createElement('li');
-        const texto = document.createElement('span');
-        texto.textContent = `${perfil.nombre} · localhost:${perfil.local} → ${perfil.destino}:${perfil.remoto}`;
-        fila.append(texto);
+        const nombrePerfil = document.createElement('strong');
+        nombrePerfil.textContent = perfil.nombre;
+        const ruta = document.createElement('p');
+        ruta.className = 'ruta';
+        ruta.textContent = `localhost:${perfil.local} → ${perfil.destino}:${perfil.remoto}`;
+        const bastion = document.createElement('p');
+        bastion.className = 'bastion';
+        bastion.textContent = `${perfil.usuario}@${perfil.bastion}:${perfil.puertoSsh}`;
+        const acciones = document.createElement('footer');
+        acciones.className = 'acciones';
+        fila.append(nombrePerfil, ruta, bastion, acciones);
         for (const [nombre, accion] of [
           ['Conectar', () => conectar(perfil)],
-          ['Editar', () => {
-            editando = perfil.id;
-            for (const [campo] of campos) form.elements.namedItem(campo).value = perfil[campo] ?? '';
-            form.elements.namedItem('nombre').focus();
-          }],
+          ['Editar', () => abrirEditor(perfil)],
           ['Eliminar', async () => {
             if (await this.argos.avisos.confirmar(`¿Eliminar el perfil «${perfil.nombre}»?`)) {
               guardar(perfiles.filter((p) => p.id !== perfil.id));
@@ -116,7 +148,8 @@ class ArgosTuneles extends HTMLElement {
           boton.type = 'button';
           boton.textContent = nombre;
           boton.onclick = () => void ejecutar(accion);
-          fila.append(boton);
+          if (nombre === 'Conectar') boton.className = 'primario';
+          acciones.append(boton);
         }
         lista.append(fila);
       }
@@ -127,11 +160,15 @@ class ArgosTuneles extends HTMLElement {
       void ejecutar(async () => {
         const perfil = Object.fromEntries([...new FormData(form)].map(([clave, valor]) => [clave, valor.trim()]));
         if (!perfil.nombre) throw new Error('Escribe un nombre para el perfil.');
-        if (evento.submitter?.value !== 'guardar') return conectar(perfil);
+        if (evento.submitter?.value === 'conectar') {
+          await conectar(perfil);
+          dialogo.close();
+          return;
+        }
         comandoSsh(perfil);
         perfil.id = editando ?? crypto.randomUUID();
         guardar([...perfiles.filter((p) => p.id !== perfil.id), perfil]);
-        editando = perfil.id;
+        dialogo.close();
         estado.textContent = 'Perfil guardado.';
       });
     };
