@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.0.3
+
+- Los perfiles se guardan en la carpeta de datos del módulo y se importan una sola vez desde el almacenamiento del WebView.
+- Backend propio (sidecar en Rust) para leer y escribir `perfiles.json` con bloqueo y escritura atómica. Un perfil antiguo incompleto se importa con los campos que falten vacíos.
+
 ## 1.0.2
 
 - Al conectar, la terminal muestra «Conectando a usuario@bastión…» con la ruta del túnel, en lugar de quedar en blanco mientras `ssh` intenta conectar.

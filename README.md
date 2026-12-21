@@ -6,7 +6,7 @@ las solicitudes de SSH y los errores. Cierra la pestaña de terminal para
 desconectar. Puedes autenticarte con el agente SSH o indicar la ruta de una
 llave. Los perfiles guardan la ruta, sin copiar el archivo de la llave.
 
-Requiere Argos Core 0.3.1 o posterior (`argos.terminal.abrir` con comando). Los perfiles se guardan localmente en el perfil de la aplicación.
+Requiere Argos Core 0.3.1 o posterior (`argos.terminal.abrir` con comando). Los perfiles se guardan en `~/.argos-core/datos/argos.tuneles/perfiles.json`. Al abrir esta versión, Argos importa los perfiles del WebView y elimina la copia anterior después de confirmar la escritura.
 
 ## Empaquetar
 
@@ -14,6 +14,7 @@ Desde la raíz del workspace, con las dependencias del SDK instaladas:
 
 ```sh
 node argos-sdk/cli/argos.mjs validar argos-modulo-tuneles
+cargo build --release --manifest-path argos-modulo-tuneles/backend/Cargo.toml
 node argos-sdk/cli/argos.mjs empaquetar argos-modulo-tuneles --ui argos-modulo-tuneles/ui
 ```
 

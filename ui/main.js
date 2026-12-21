@@ -57,13 +57,6 @@ class ArgosTuneles extends HTMLElement {
     const lista = vista.querySelector('ul');
     let editando = null;
     let perfiles = [];
-    try {
-      const datos = JSON.parse(localStorage.getItem(almacenamiento) ?? '[]');
-      if (Array.isArray(datos)) perfiles = datos.filter((p) => typeof p?.id === 'string');
-    } catch {
-      estado.textContent = 'No se pudieron leer los perfiles guardados.';
-    }
-
     for (const [nombre, texto, tipo, inicial] of campos) {
       const etiqueta = document.createElement('label');
       const campo = document.createElement('input');
@@ -96,11 +89,6 @@ class ArgosTuneles extends HTMLElement {
       boton.onclick = () => dialogo.close();
     }
 
-    const guardar = (nuevos) => {
-      localStorage.setItem(almacenamiento, JSON.stringify(nuevos));
-      perfiles = nuevos;
-      mostrar();
-    };
     const conectar = async (perfil) => {
       await this.argos.terminal.abrir({ comando: comandoSsh(perfil) });
       estado.textContent = 'Comprueba el resultado de la conexión en Terminal.';
@@ -138,7 +126,8 @@ class ArgosTuneles extends HTMLElement {
           ['Editar', () => abrirEditor(perfil)],
           ['Eliminar', async () => {
             if (await this.argos.avisos.confirmar(`¿Eliminar el perfil «${perfil.nombre}»?`)) {
-              guardar(perfiles.filter((p) => p.id !== perfil.id));
+              perfiles = await this.argos.invocar('perfiles_quitar', { id: perfil.id });
+              mostrar();
               if (editando === perfil.id) form.reset();
               estado.textContent = 'Perfil eliminado.';
             }
@@ -167,12 +156,34 @@ class ArgosTuneles extends HTMLElement {
         }
         comandoSsh(perfil);
         perfil.id = editando ?? crypto.randomUUID();
-        guardar([...perfiles.filter((p) => p.id !== perfil.id), perfil]);
+        await carga;
+        perfiles = await this.argos.invocar('perfiles_guardar', { perfil });
+        mostrar();
         dialogo.close();
         estado.textContent = 'Perfil guardado.';
       });
     };
-    mostrar();
+    const cargar = async () => {
+      let anteriores = null;
+      let origen = null;
+      try {
+        origen = localStorage.getItem(almacenamiento);
+        if (origen !== null) {
+          const datos = JSON.parse(origen);
+          if (!Array.isArray(datos)) throw new Error('Se esperaba una lista de perfiles');
+          anteriores = datos;
+        }
+      } catch {
+        estado.textContent = 'No se pudieron leer los perfiles guardados anteriormente.';
+      }
+      perfiles = await this.argos.invocar('perfiles_cargar', { anteriores });
+      mostrar();
+      if (anteriores !== null && localStorage.getItem(almacenamiento) === origen) {
+        localStorage.removeItem(almacenamiento);
+      }
+    };
+    const carga = cargar();
+    void ejecutar(() => carga);
   }
 }
 
