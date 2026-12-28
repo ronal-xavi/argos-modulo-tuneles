@@ -35,6 +35,19 @@ export function crearSelector(anfitrion, { etiquetadoPor } = {}) {
   let activa = -1;
   const api = { onchange: null };
 
+  const marcarActiva = (i, desplazar = false) => {
+    pop.children[activa]?.classList.remove('activa');
+    activa = i;
+    const fila = pop.children[activa];
+    if (fila) {
+      fila.classList.add('activa');
+      pop.setAttribute('aria-activedescendant', fila.id);
+      if (desplazar) fila.scrollIntoView({ block: 'nearest' });
+    } else {
+      pop.removeAttribute('aria-activedescendant');
+    }
+  };
+
   const pintar = () => {
     texto.textContent = lista.find((o) => o.valor === valor)?.texto ?? '';
     pop.replaceChildren(
@@ -43,26 +56,22 @@ export function crearSelector(anfitrion, { etiquetadoPor } = {}) {
         fila.setAttribute('role', 'option');
         fila.id = `${id}-${i}`;
         fila.className = 'opcion';
-        fila.classList.toggle('activa', i === activa);
         fila.setAttribute('aria-selected', String(opcion.valor === valor));
         fila.innerHTML = check;
         const etiqueta = document.createElement('span');
         etiqueta.textContent = opcion.texto;
         fila.append(etiqueta);
-        fila.onpointerenter = () => mover(i);
+        fila.onpointerenter = () => marcarActiva(i);
         fila.onclick = () => elegir(i);
         return fila;
       }),
     );
-    if (activa >= 0) pop.setAttribute('aria-activedescendant', `${id}-${activa}`);
-    else pop.removeAttribute('aria-activedescendant');
+    marcarActiva(activa);
   };
 
   const mover = (i) => {
     if (!lista.length) return;
-    activa = (i + lista.length) % lista.length;
-    pintar();
-    pop.children[activa]?.scrollIntoView({ block: 'nearest' });
+    marcarActiva((i + lista.length) % lista.length, true);
   };
 
   const abierto = () => !pop.hidden;
@@ -77,19 +86,23 @@ export function crearSelector(anfitrion, { etiquetadoPor } = {}) {
 
   const abrir = () => {
     if (abierto() || !lista.length) return;
-    // Fijo respecto a la ventana: dentro de un <dialog> no lo recorta su scroll.
+    // Abre hacia el lado con espacio para la lista.
     const caja = disparador.getBoundingClientRect();
-    const abajo = window.innerHeight - caja.bottom;
+    const margen = 8;
+    const separacion = 4;
+    const abajo = window.innerHeight - caja.bottom - margen - separacion;
+    const arriba = caja.top - margen - separacion;
     pop.style.left = `${caja.left}px`;
     pop.style.width = `${caja.width}px`;
-    pop.style.top = abajo > 200 ? `${caja.bottom + 4}px` : '';
-    pop.style.bottom = abajo > 200 ? '' : `${window.innerHeight - caja.top + 4}px`;
+    pop.style.maxHeight = '';
     pop.hidden = false;
+    const abreAbajo = pop.offsetHeight <= abajo || abajo >= arriba;
+    pop.style.maxHeight = `${Math.max(0, Math.min(240, abreAbajo ? abajo : arriba))}px`;
+    pop.style.top = abreAbajo ? `${caja.bottom + separacion}px` : '';
+    pop.style.bottom = abreAbajo ? '' : `${window.innerHeight - caja.top + separacion}px`;
     disparador.setAttribute('aria-expanded', 'true');
-    activa = Math.max(0, lista.findIndex((o) => o.valor === valor));
-    pintar();
-    pop.focus();
-    pop.children[activa]?.scrollIntoView({ block: 'nearest' });
+    pop.focus({ preventScroll: true });
+    marcarActiva(Math.max(0, lista.findIndex((o) => o.valor === valor)), true);
     document.addEventListener('pointerdown', fuera, true);
   };
 

@@ -1,3 +1,4 @@
+import { iniciar, observar, sesionDe } from './sesiones.js';
 import { crearSelector } from './selector.js';
 import { comandoSsh } from './ssh.js';
 
@@ -15,6 +16,7 @@ const campos = [
 ];
 
 class ArgosTuneles extends HTMLElement {
+  disconnectedCallback() { this.dejar?.(); }
   connectedCallback() {
     const vista = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
     vista.innerHTML = `
@@ -74,7 +76,10 @@ class ArgosTuneles extends HTMLElement {
       nuevaSeccion.parentElement.hidden = !nueva;
       nuevaSeccion.required = nueva;
     };
-    selectSeccion.onchange = activarNueva;
+    selectSeccion.onchange = () => {
+      activarNueva();
+      if (selectSeccion.value === 'nueva') nuevaSeccion.focus();
+    };
     dialogo.addEventListener('close', () => selectSeccion.cerrar());
     let editando = null;
     let perfiles = [];
@@ -130,8 +135,8 @@ class ArgosTuneles extends HTMLElement {
     }
 
     const conectar = async (perfil) => {
-      await this.argos.terminal.abrir({ comando: comandoSsh(perfil) });
-      estado.textContent = 'La sesión SSH se abrió en Terminal.';
+      estado.textContent = '';
+      await iniciar(this.argos.terminal, perfil);
     };
     const ejecutar = async (accion) => {
       errorEditor.textContent = '';
@@ -178,24 +183,42 @@ class ArgosTuneles extends HTMLElement {
           bastion.textContent = `${perfil.usuario}@${perfil.bastion}:${perfil.puertoSsh}`;
           const acciones = document.createElement('footer');
           acciones.className = 'acciones';
-          fila.append(nombrePerfil, ruta, bastion, acciones);
-          for (const [nombre, accion] of [
+          const sesion = sesionDe(perfil.id);
+          const cabecera = document.createElement('div');
+          cabecera.className = 'perfil-cabecera';
+          cabecera.append(nombrePerfil);
+          if (sesion) {
+            const indicador = document.createElement('span');
+            indicador.className = 'indicador';
+            indicador.textContent = sesion.texto;
+            indicador.setAttribute('role', 'status');
+            fila.dataset.estado = sesion.estado ?? 'abriendo';
+            cabecera.append(indicador);
+          }
+          fila.append(cabecera, ruta, bastion, acciones);
+          const opciones = sesion?.activa ? [
+            ['Ver terminal', () => sesion.control?.mostrar()],
+            ['Desconectar', () => sesion.control?.cerrar()],
+          ] : [
             ['Conectar', () => conectar(perfil)],
             ['Editar', () => abrirEditor(perfil)],
             ['Eliminar', async () => {
               if (await this.argos.avisos.confirmar(`¿Eliminar el perfil «${perfil.nombre}»?`)) {
                 perfiles = await this.argos.invocar('perfiles_quitar', { id: perfil.id });
+                sesion?.control?.cerrar();
                 mostrar();
                 if (editando === perfil.id) form.reset();
                 estado.textContent = 'Perfil eliminado.';
               }
             }],
-          ]) {
+          ];
+          for (const [nombre, accion] of opciones) {
             const boton = document.createElement('button');
             boton.type = 'button';
             boton.textContent = nombre;
             boton.onclick = () => void ejecutar(accion);
-            if (nombre === 'Conectar') boton.className = 'primario';
+            if (nombre === 'Conectar' || nombre === 'Ver terminal') boton.className = 'primario';
+            if (sesion?.activa && !sesion.control) boton.disabled = true;
             acciones.append(boton);
           }
           lista.append(fila);
@@ -249,6 +272,7 @@ class ArgosTuneles extends HTMLElement {
         localStorage.removeItem(almacenamiento);
       }
     };
+    this.dejar = observar(mostrar);
     const carga = cargar();
     void ejecutar(() => carga);
   }

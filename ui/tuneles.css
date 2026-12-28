@@ -3,7 +3,7 @@
   height: 100%;
   min-width: 0;
   color: var(--fg);
-  font: inherit;
+  font-family: var(--f-ui, inherit);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -112,7 +112,14 @@ dialog {
 dialog::backdrop { background: rgb(0 0 0 / 42%); }
 .editor-cabecera, form > .acciones { padding: 10px 14px; }
 .editor-cabecera { justify-content: space-between; border-bottom: 1px solid var(--line); }
-.cerrar { border: 0; font-size: 17px; }
+.cerrar {
+  display: grid;
+  place-items: center;
+  width: var(--control-h);
+  padding: 0;
+  color: var(--bad);
+  font-size: 17px;
+}
 .campos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
@@ -136,6 +143,7 @@ form > .acciones { justify-content: flex-end; border-top: 1px solid var(--line);
   padding: 0 14px 14px;
 }
 .campo-selector { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
+#nombre-seccion { grid-column: 1 / -1; }
 
 /* Desplegable propio (selector.js), con el aspecto de ar-selector de Core. */
 .selector { position: relative; min-width: 0; color: var(--fg); font-size: 13px; }
@@ -184,3 +192,22 @@ form > .acciones { justify-content: flex-end; border-top: 1px solid var(--line);
 .selector .check { width: 14px; height: 14px; flex: none; stroke-width: 2; visibility: hidden; }
 .selector .opcion[aria-selected='true'] .check { visibility: visible; }
 .selector .opcion[aria-selected='true'] { color: var(--accent); font-weight: 600; }
+
+.perfil-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: space-between; }
+.indicador {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: var(--muted);
+  font-size: var(--tiny);
+  font-weight: 600;
+}
+.indicador::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+[data-estado='lista'] { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+[data-estado='lista'] .indicador { color: var(--success-text); }
+[data-estado='abriendo'] .indicador { color: var(--warning-text); }
+[data-estado='fallida'] .indicador { color: var(--error-text); }
+.acciones button:disabled { opacity: .6; cursor: default; }

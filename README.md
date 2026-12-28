@@ -6,7 +6,7 @@ las solicitudes de SSH y los errores. Al autenticarte se abre una shell en el ba
 desconectar. Puedes autenticarte con el agente SSH o indicar la ruta de una
 llave. Los perfiles guardan la ruta, sin copiar el archivo de la llave.
 
-Requiere Argos Core 0.3.1 o posterior (`argos.terminal.abrir` con comando). Los perfiles se guardan en `~/.argos-core/datos/argos.tuneles/perfiles.json`. Al abrir esta versión, Argos importa los perfiles del WebView y elimina la copia anterior después de confirmar la escritura.
+Requiere Argos Core 0.3.3 o posterior (`argos.terminal.abrir` con comando). Los perfiles se guardan en `~/.argos-core/datos/argos.tuneles/perfiles.json`. Al abrir esta versión, Argos importa los perfiles del WebView y elimina la copia anterior después de confirmar la escritura.
 
 Puedes elegir una sección al crear o editar un túnel, o crearla en el mismo diálogo. La pantalla principal agrupa los perfiles por sección.
 

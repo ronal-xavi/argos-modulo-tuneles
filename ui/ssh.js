@@ -20,7 +20,10 @@ export function comandoSsh(perfil) {
   if (perfil.llave && !perfil.llave.startsWith('/') && !perfil.llave.startsWith('~/')) {
     throw new Error('Usa una ruta absoluta o una ruta que empiece por ~/ para la llave.');
   }
+  // OpenSSH ejecuta este comando local tras autenticar y preparar el reenvío.
+  // OSC 777 se consume en xterm sin imprimir texto en la consola.
   const args = [
+    '-o', 'PermitLocalCommand=yes', '-o', "LocalCommand=printf '\\033]777;argos-lista\\007'",
     '-tt', '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=30', '-o', 'ConnectTimeout=15',
   ];
   if (perfil.llave) args.push('-i', perfil.llave);

@@ -1,9 +1,9 @@
 {
   "id": "argos.tuneles",
   "publisher": "argos",
-  "version": "1.0.4",
-  "api": "^2.0.0",
-  "core": ">=0.3.1 <1.0.0",
+  "version": "1.0.6",
+  "api": "^2.1.0",
+  "core": ">=0.3.3 <1.0.0",
   "title": "Túneles",
   "description": "Perfiles SSH para reenviar puertos locales a través de un bastión.",
   "icon": "recursos/icono.svg",
